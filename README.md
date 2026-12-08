@@ -214,8 +214,3 @@ Jenkins disponible en **http://localhost:8080** — usuario `admin`.
 | v1.2.0 | 2026-12-08 | GitLab CI/CD + Docker Hub + documento final |
 
 Ver [CHANGELOG.md](CHANGELOG.md) para el historial completo.
-
-## Documentación
-
-- [Documento final consolidado](docs/documento_final.md) — comparación de herramientas, troubleshooting, responsabilidades, conclusiones y referencias APA
-- [Guion video sustentación](docs/guion_video.md) — script para el video de Escenario 8
