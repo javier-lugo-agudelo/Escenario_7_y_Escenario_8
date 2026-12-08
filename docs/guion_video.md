@@ -10,23 +10,23 @@ Antes de comenzar a grabar, asegurarse de tener listo:
 - [ ] Jenkins corriendo en http://localhost:8080 (haber hecho un build previo exitoso)
 - [ ] Terminal abierta en la raíz del proyecto
 - [ ] Repositorio GitHub abierto en el navegador (pestaña Actions)
-- [ ] CircleCI abierto en el navegador (pestaña Pipelines)
-- [ ] Docker Hub abierto en el navegador (pestaña repositorio `inventario-app`)
+- [ ] GitLab CI/CD abierto en el navegador (pestaña Pipelines)
+- [ ] Docker Hub abierto en el navegador (repositorio `javierlugoagudelo/inventario-app`)
 - [ ] Editor de código abierto con `app/app.py`
 - [ ] Resolución de pantalla: 1920x1080, fuente de terminal grande (16pt mínimo)
-- [ ] Microfono probado, sin ruido de fondo
+- [ ] Micrófono probado, sin ruido de fondo
 
 ---
 
 ## SEGMENTO 1: Introducción (0:00 — 0:30)
 
-**Pantalla:** Slide o documento con nombre del proyecto y equipo
+**Pantalla:** Slide o documento con nombre del proyecto e integrante
 
-**Locutor (cualquier integrante):**
+**Locutor:**
 
-> "Hola, somos el equipo [NOMBRES]. Este es nuestro proyecto final de Integración Continua: un sistema de inventarios construido con Flask y PostgreSQL, con tres servicios de CI funcionando en paralelo.
+> "Hola, soy Javier Lugo Agudelo. Este es mi proyecto final de Integración Continua: un sistema de inventarios construido con Flask y PostgreSQL, con tres servicios de CI funcionando en paralelo.
 >
-> En los próximos cinco minutos vamos a demostrar que un único cambio en el código fuente dispara automáticamente Jenkins en local, GitHub Actions y CircleCI en la nube, y que CircleCI publica la imagen resultante en Docker Hub.
+> En los próximos cinco minutos voy a demostrar que un único cambio en el código fuente dispara automáticamente Jenkins en local, GitHub Actions y GitLab CI/CD en la nube, y que GitLab publica la imagen resultante en Docker Hub.
 >
 > Comenzamos."
 
@@ -34,7 +34,7 @@ Antes de comenzar a grabar, asegurarse de tener listo:
 
 ## SEGMENTO 2: Contenedores + Jenkins en ejecución (0:30 — 1:30)
 
-**Pantalla:** Cambiar a la terminal
+**Pantalla:** Terminal
 
 **Locutor:**
 
@@ -55,17 +55,17 @@ jenkins_server     Up 2 hours          0.0.0.0:8080->8080/tcp
 
 > "Jenkins está corriendo. Vamos a la interfaz web."
 
-**Acción:** Cambiar al navegador, mostrar Jenkins en http://localhost:8080
+**Acción:** Cambiar al navegador → Jenkins en http://localhost:8080
 
 **Locutor:**
 
-> "Aquí vemos el dashboard de Jenkins. El job `inventario-pipeline` tiene el último build en verde. Entramos al Stage View para ver los cuatro stages del último build exitoso."
+> "Aquí vemos el dashboard de Jenkins. El job `inventario-pipeline` tiene el último build en verde. Entramos al Stage View para ver los cuatro stages."
 
-**Acción:** Hacer clic en el job, mostrar el Stage View con Checkout, Lint, Build y Test en verde.
+**Acción:** Clic en el job → mostrar Stage View con Checkout, Lint, Build y Test en verde.
 
 **Locutor:**
 
-> "Checkout, Lint, Build y Test — todos exitosos. El tiempo total fue de aproximadamente dos minutos cuarenta y cinco segundos. Noten el stage Lint con flake8, que añadimos en esta entrega para detectar errores de estilo antes de construir la imagen."
+> "Checkout, Lint, Build y Test — todos exitosos. El tiempo total fue de aproximadamente dos minutos cuarenta y cinco segundos. El stage Lint con flake8 detecta errores de estilo antes de construir la imagen."
 
 ---
 
@@ -75,9 +75,9 @@ jenkins_server     Up 2 hours          0.0.0.0:8080->8080/tcp
 
 **Locutor:**
 
-> "Ahora vamos a hacer un cambio real en el código para demostrar el disparo automático de los tres pipelines."
+> "Ahora voy a hacer un cambio real en el código para demostrar el disparo automático de los tres pipelines."
 
-**Acción:** Abrir `app/app.py`, ir al final de la función `health()`, cambiar la respuesta:
+**Acción:** Abrir `app/app.py`, modificar la función `health()`:
 
 ```python
 # Antes
@@ -93,9 +93,9 @@ def health():
 
 **Locutor:**
 
-> "Añadimos el campo `version` al endpoint de health check. Este es un cambio menor pero real — exactamente el tipo de cambio que un equipo haría en producción."
+> "Añado el campo `version` al endpoint de health check. Este es un cambio menor pero real."
 
-**Acción:** Guardar el archivo, ir a la terminal y ejecutar:
+**Acción:** Guardar el archivo → terminal:
 ```bash
 git add app/app.py
 git commit -m "feat: añadir campo version al health endpoint"
@@ -104,97 +104,97 @@ git push origin main
 
 **Locutor:**
 
-> "Guardamos, commit y push. Ahora observamos cómo los tres servicios reaccionan."
+> "Guardado, commit y push. Ahora observamos cómo los tres servicios reaccionan."
 
 ---
 
 ## SEGMENTO 4: Jenkins auto-trigger + GitHub Actions (2:30 — 3:30)
 
-**Pantalla:** Dividida o alternando entre Jenkins y GitHub Actions
+**Pantalla:** Alternando entre Jenkins y GitHub Actions
 
 **Locutor:**
 
-> "En Jenkins, el trigger `pollSCM` detectará el cambio en los próximos cinco minutos. Para la demo, podemos dispararlo manualmente haciendo clic en 'Build Now'."
+> "En Jenkins, el trigger `pollSCM` detectará el cambio en los próximos cinco minutos. Para la demo, lo disparo manualmente con 'Build Now'."
 
-**Acción:** Hacer clic en "Build Now" en Jenkins, ver cómo aparece el nuevo build en la lista.
+**Acción:** Clic en "Build Now" en Jenkins → ver el nuevo build en la lista.
 
 **Locutor:**
 
-> "El pipeline está corriendo. Mientras Jenkins ejecuta en local, cambiamos a GitHub Actions."
+> "El pipeline está corriendo. Mientras Jenkins ejecuta en local, cambio a GitHub Actions."
 
-**Acción:** Cambiar al navegador con GitHub Actions abierto.
+**Acción:** Cambiar al navegador con GitHub Actions.
 
 **Locutor:**
 
 > "GitHub Actions ya detectó el push. Vemos el workflow `CI - GitHub Actions` disparado hace segundos. El primer job, 'Pruebas unitarias', ya está en curso."
 
-**Acción:** Hacer clic en el workflow en ejecución, mostrar los logs del job `test`.
+**Acción:** Clic en el workflow → mostrar logs del job `test`.
 
 **Locutor:**
 
-> "Aquí vemos los cinco tests unitarios ejecutándose: health check, guardar mensaje exitoso, mensaje sin contenido, mensaje vacío y listar mensajes. Todos pasan sin conexión a base de datos real, usando mocking."
+> "Aquí vemos los cinco tests unitarios: health check, guardar mensaje exitoso, mensaje sin contenido, contenido vacío y listar mensajes. Todos usan mocking — sin base de datos real."
 
 **Acción:** Esperar que `test` termine (verde) y que `build-and-integration` inicie.
 
 **Locutor:**
 
-> "El primer job terminó en verde. El segundo job, Build + Integración, está comenzando. Este levanta el stack completo con Docker Compose y hace pruebas de integración reales."
+> "Primer job en verde. El segundo job, Build + Integración, levanta el stack completo con Docker Compose y hace pruebas de integración reales contra la base de datos."
 
 ---
 
-## SEGMENTO 5: CircleCI + Docker Hub (3:30 — 4:30)
+## SEGMENTO 5: GitLab CI/CD + Docker Hub (3:30 — 4:30)
 
-**Pantalla:** CircleCI dashboard
-
-**Locutor:**
-
-> "Cambiamos a CircleCI, que también detectó el push."
-
-**Acción:** Mostrar el pipeline de CircleCI con los dos jobs (`test` y `build-and-push`).
+**Pantalla:** GitLab CI/CD — https://gitlab.com/edu-group2731350/Escenario_7_y_Escenario_8/-/pipelines
 
 **Locutor:**
 
-> "CircleCI ejecuta primero el job `test` en paralelo con GitHub Actions — ambos usando los mismos cinco tests unitarios. Una vez que `test` pasa, se lanza `build-and-push`, que corre en una máquina virtual Ubuntu completa."
+> "Cambio a GitLab CI/CD, que también detectó el push via mirror automático desde GitHub."
 
-**Acción:** Hacer clic en el job `build-and-push`, mostrar los steps en ejecución o ya completados.
-
-**Locutor:**
-
-> "Este job construye la imagen Docker, levanta el stack, verifica el health check, hace el test de integración, y finalmente publica la imagen en Docker Hub con dos tags: el SHA del commit y el tag `latest`."
-
-**Acción:** Cambiar al navegador con Docker Hub abierto.
+**Acción:** Mostrar el pipeline de GitLab con los tres stages (`test`, `build`, `deploy`).
 
 **Locutor:**
 
-> "Aquí en Docker Hub vemos el repositorio `usuario/inventario-app`. El tag `latest` fue actualizado hace momentos por CircleCI. Este es el criterio de calificación 'Excelente': la imagen está disponible públicamente para cualquier equipo que quiera desplegarla."
+> "GitLab ejecuta tres stages en secuencia. Primero `test` con los mismos cinco tests unitarios. Luego `build`, que levanta el stack con Docker Compose y hace las pruebas de integración con Docker-in-Docker. Y finalmente `deploy`, que solo se ejecuta en la rama `main`."
 
-**Acción:** Mostrar los tags del repositorio en Docker Hub, señalar `latest` y el tag con el SHA del commit.
+**Acción:** Clic en el stage `deploy` → mostrar los steps en ejecución o ya completados.
+
+**Locutor:**
+
+> "El stage `deploy` construye la imagen con el SHA del commit, la etiqueta como `latest`, hace login en Docker Hub y publica ambos tags. Vamos a Docker Hub para verificar."
+
+**Acción:** Cambiar al navegador con Docker Hub abierto → `javierlugoagudelo/inventario-app`.
+
+**Locutor:**
+
+> "Aquí en Docker Hub vemos el repositorio `javierlugoagudelo/inventario-app`. El tag `latest` fue actualizado por GitLab CI/CD. Este es el criterio de calificación 'Excelente': la imagen está disponible públicamente para cualquier equipo que quiera desplegarla."
+
+**Acción:** Mostrar los tags del repositorio → señalar `latest` y el tag con el SHA del commit.
 
 ---
 
 ## SEGMENTO 6: Los tres servicios en verde — Conclusión (4:30 — 5:00)
 
-**Pantalla:** Tres ventanas de navegador lado a lado (Jenkins, GitHub Actions, CircleCI)
+**Pantalla:** Tres ventanas lado a lado (Jenkins, GitHub Actions, GitLab CI/CD)
 
 **Locutor:**
 
-> "Para cerrar, mostramos los tres servicios simultáneamente en verde."
+> "Para cerrar, muestro los tres servicios simultáneamente en verde."
 
-**Acción:** Mostrar Jenkins Stage View con build exitoso, GitHub Actions con ambos jobs en verde, CircleCI con ambos jobs en verde.
+**Acción:** Mostrar Jenkins Stage View con build exitoso, GitHub Actions con ambos jobs en verde, GitLab CI/CD con los tres stages en verde.
 
 **Locutor:**
 
-> "Un único commit en GitHub disparó tres pipelines de CI independientes. Jenkins verificó el código en local. GitHub Actions validó la imagen en la nube. CircleCI publicó la imagen en Docker Hub. Esto es integración continua funcionando de extremo a extremo.
+> "Un único commit en GitHub disparó tres pipelines de CI independientes. Jenkins verificó el código en local. GitHub Actions validó la imagen en la nube. GitLab CI/CD publicó la imagen en Docker Hub. Esto es integración continua funcionando de extremo a extremo.
 >
-> Gracias por ver nuestra presentación. El código fuente, el CHANGELOG completo y la documentación están en el repositorio de GitHub del equipo."
+> El código fuente, el CHANGELOG y la documentación completa están en el repositorio de GitHub. Gracias."
 
 ---
 
 ## Notas de edición
 
-- **Cortes:** Usar cortes directos, no transiciones animadas.
-- **Velocidad:** Si alguna parte del pipeline tarda (CircleCI puede tardar ~3 min), acelerar el video x2 o x4 durante la espera, avisando con texto en pantalla: "⏩ Acelerado x3 — esperando build".
-- **Subtítulos:** Añadir subtítulos con los nombres de los integrantes cuando hablan (nombre debajo en la pantalla).
+- **Cortes:** Usar cortes directos, sin transiciones animadas.
+- **Velocidad:** Si alguna parte del pipeline tarda (GitLab puede tardar ~3-4 min por el DinD), acelerar el video x2 o x4 durante la espera con texto en pantalla: "⏩ Acelerado x3 — esperando build".
+- **Subtítulos:** Añadir el nombre `Javier Lugo Agudelo` debajo en pantalla cuando habla.
 - **Duración:** Si el video supera 5 minutos, recortar el Segmento 4 — mostrar solo el inicio y el final de GitHub Actions, no los logs completos.
 - **Audio:** Revisar que no haya sonidos de notificaciones del sistema durante la grabación.
 
@@ -203,8 +203,9 @@ git push origin main
 ## Checklist final antes de subir el video
 
 - [ ] El video dura 5 minutos o menos
-- [ ] Se ven claramente los tres servicios de CI en verde
-- [ ] Se ve Docker Hub con la imagen publicada
-- [ ] Se mencionan los nombres de todos los integrantes
+- [ ] Se ven claramente los tres servicios de CI en verde (Jenkins, GitHub Actions, GitLab CI/CD)
+- [ ] Se ve Docker Hub con la imagen `javierlugoagudelo/inventario-app:latest` publicada
+- [ ] Aparece Javier Lugo Agudelo explicando su parte
 - [ ] El audio es claro y sin ruidos de fondo
 - [ ] La resolución es suficiente para leer el texto en pantalla
+- [ ] El enlace del video (YouTube no listado u OneDrive) está en el documento final
