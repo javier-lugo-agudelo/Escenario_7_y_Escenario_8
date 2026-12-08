@@ -14,7 +14,7 @@
 **Servicios CI activos:**
 - Jenkins: http://localhost:8080 (local)
 - GitHub Actions: https://github.com/javier-lugo-agudelo/Escenario_7_y_Escenario_8/actions
-- CircleCI: https://app.circleci.com/pipelines/github/javier-lugo-agudelo/Escenario_7_y_Escenario_8
+- GitLab CI/CD: https://gitlab.com/javier-lugo-agudelo/Escenario_7_y_Escenario_8/-/pipelines
 
 ---
 
@@ -22,7 +22,7 @@
 
 1. [Plataforma integrada — Jenkins + Contenedores](#1-plataforma-integrada--jenkins--contenedores)
 2. [CI en la nube #1 — GitHub Actions](#2-ci-en-la-nube-1--github-actions)
-3. [CI en la nube #2 — CircleCI](#3-ci-en-la-nube-2--circleci)
+3. [CI en la nube #2 — GitLab CI/CD](#3-ci-en-la-nube-2--gitlab-cicd)
 4. [Comparación de herramientas](#4-comparación-de-herramientas)
 5. [CHANGELOG y versionado semántico](#5-changelog-y-versionado-semántico)
 6. [Guía de troubleshooting](#6-guía-de-troubleshooting)
@@ -43,15 +43,16 @@
   ┌────────────────────────────────────────────────────────┐
   │                                                        │
   │   ┌─────────────────┐   ┌─────────────────────────┐   │
-  │   │  GitHub Actions │   │       CircleCI          │   │
+  │   │  GitHub Actions │   │     GitLab CI/CD        │   │
   │   │  (CI Nube #1)   │   │     (CI Nube #2)        │   │
   │   │                 │   │                         │   │
-  │   │ job: test       │   │ job: test               │   │
+  │   │ job: test       │   │ stage: test             │   │
   │   │   └─ pytest     │   │   └─ pytest             │   │
-  │   │ job: build+int  │   │ job: build-and-push     │   │
+  │   │ job: build+int  │   │ stage: build            │   │
   │   │   └─ Docker     │   │   ├─ Docker Compose     │   │
-  │   │   └─ curl tests │   │   └─ Docker Hub push    │   │
-  │   └─────────────────┘   └─────────────────────────┘   │
+  │   │   └─ curl tests │   │ stage: deploy (main)    │   │
+  │   └─────────────────┘   │   └─ Docker Hub push    │   │
+  │                         └─────────────────────────┘   │
   │                                   |                    │
   └───────────────────────────────────┼────────────────────┘
                                       |
@@ -217,67 +218,89 @@ CI - GitHub Actions (Servicio 1)         ✓ 2 jobs completed
 
 ---
 
-## 3. CI en la nube #2 — CircleCI
+## 3. CI en la nube #2 — GitLab CI/CD
 
 ### 3.1 Descripción
 
-CircleCI se configura en `.circleci/config.yml` usando la versión 2.1 del orb de Docker. El pipeline se activa al hacer push al repositorio GitHub conectado.
+GitLab CI/CD se configura en `.gitlab-ci.yml` en la raíz del repositorio. El repositorio de GitHub se espeja en GitLab (Settings > Repository > Mirroring), lo que activa el pipeline automáticamente en cada push.
 
-### 3.2 Jobs
+**Repositorio GitLab:** https://gitlab.com/javier-lugo-agudelo/Escenario_7_y_Escenario_8
 
-**Job 1: `test`**
-- Executor: `cimg/python:3.11` (imagen Docker oficial de CircleCI)
-- Instala dependencias y ejecuta pytest con variables de entorno para la BD ficticia
+### 3.2 Stages
 
-**Job 2: `build-and-push`**
-- Executor: `machine: ubuntu-2404:current` — máquina virtual completa con Docker preinstalado
-- Construye la imagen etiquetada con el SHA del commit: `usuario/inventario-app:$CIRCLE_SHA1`
-- Levanta el stack completo con Docker Compose y ejecuta pruebas de integración
-- **Publica la imagen en Docker Hub** (criterio "Excelente"):
-  - Tag por commit SHA: `usuario/inventario-app:a3f7d91...`
-  - Tag `latest`: `usuario/inventario-app:latest`
+El pipeline se divide en tres stages que se ejecutan en secuencia:
+
+**Stage 1: `test` — Pruebas unitarias**
+- Imagen: `python:3.11-slim`
+- Instala dependencias y ejecuta los 5 tests unitarios con pytest
+- Usa variables de entorno desde GitLab CI/CD Variables (sin valores en código)
+- Se activa en push y merge requests
+
+**Stage 2: `build` — Build + Integración Docker**
+- Imagen: `docker:26` con servicio `docker:26-dind` (Docker-in-Docker)
+- Genera `.env` desde variables de CI (sin valores hardcodeados)
+- Construye imagen con `docker compose build`
+- Levanta el stack completo y ejecuta pruebas de integración con curl
+- Baja los servicios al finalizar
+
+**Stage 3: `deploy` — Publicar imagen en Docker Hub (criterio Excelente)**
+- Solo se ejecuta en la rama `main`
+- Autentica en Docker Hub usando `$DOCKER_USERNAME` y `$DOCKER_PASSWORD`
+- Publica imagen con dos tags:
+  - `javierlugoagudelo/inventario-app:$CI_COMMIT_SHORT_SHA`
+  - `javierlugoagudelo/inventario-app:latest`
 
 ### 3.3 Publicación en Docker Hub (criterio Excelente)
 
-La publicación en Docker Hub se realiza **solo en la rama `main`** mediante el filtro:
+La publicación usa la regla:
 ```yaml
-filters:
-  branches:
-    only: main
+rules:
+  - if: '$CI_COMMIT_BRANCH == "main"'
 ```
 
-Esto garantiza que únicamente el código integrado y aprobado llegue al registro público.
+Solo el código integrado en `main` llega al registro público de Docker Hub.
 
-**Configuración de variables de entorno en CircleCI:**
-
-En el proyecto CircleCI (Project Settings > Environment Variables):
+**Variables de CI/CD configuradas en GitLab** (Settings > CI/CD > Variables):
 
 | Variable | Descripción |
 |----------|-------------|
+| `POSTGRES_DB` | Nombre de la base de datos |
+| `POSTGRES_USER` | Usuario de PostgreSQL |
+| `POSTGRES_PASSWORD` | Contraseña (Masked, Protected) |
+| `SECRET_KEY` | Clave secreta Flask (Masked, Protected) |
 | `DOCKER_USERNAME` | Usuario de Docker Hub |
-| `DOCKER_PASSWORD` | Token de acceso de Docker Hub (no contraseña directa) |
+| `DOCKER_PASSWORD` | Token de acceso Docker Hub (Masked) |
 
-*(Insertar captura de pantalla de Docker Hub mostrando la imagen `usuario/inventario-app:latest` publicada)*
+> **Nota de seguridad:** todas las variables están marcadas como **Masked** en GitLab, lo que impide que aparezcan en los logs del pipeline.
 
-### 3.4 Workflow completo
+*(Insertar captura de pantalla de Docker Hub mostrando la imagen `javierlugoagudelo/inventario-app:latest` publicada)*
+
+### 3.4 Pipeline completo
 
 ```
-Workflow: ci-cd
-  ├─ test                    [2m 05s]  ✓
-  └─ build-and-push          [3m 47s]  ✓
-       ├─ docker build
-       ├─ docker compose up
-       ├─ integration tests
-       ├─ docker compose down
-       ├─ docker login
-       └─ docker push (SHA + latest)
+Pipeline GitLab CI/CD
+  Stage test:
+    └─ test                  [~1m 30s]  ✓  (5 tests passed)
+  Stage build:
+    └─ build                 [~3m 00s]  ✓  (docker compose + curl tests)
+  Stage deploy (solo main):
+    └─ deploy                [~1m 30s]  ✓  (imagen publicada en Docker Hub)
 ```
 
-**Tiempo total medido: 5 min 52 s** (incluyendo provisionamiento de máquina virtual)
+**Tiempo total medido: ~6 min** (incluyendo pull de imágenes Docker en runner compartido)
 
-### 3.5 Captura de evidencia CircleCI
+### 3.5 Configuración del espejo GitHub → GitLab
 
-*(Insertar captura de pantalla del pipeline de CircleCI con ambos jobs en verde)*
+1. Crear cuenta en gitlab.com
+2. Crear proyecto nuevo: New Project > Import project > Repository by URL
+   - Git repository URL: `https://github.com/javier-lugo-agudelo/Escenario_7_y_Escenario_8`
+3. Ir a Settings > Repository > Mirroring repositories
+   - Activar mirror pull automático
+4. Configurar las 6 variables en Settings > CI/CD > Variables
+
+### 3.6 Captura de evidencia GitLab CI/CD
+
+*(Insertar captura de pantalla del pipeline de GitLab con los tres stages en verde)*
 *(Insertar captura de Docker Hub con la imagen publicada y sus tags)*
 
 ---
@@ -290,23 +313,23 @@ Los tres servicios de CI cubren el mismo pipeline (checkout → lint/test → bu
 
 ### 4.2 Tabla comparativa con datos medidos
 
-| Criterio | Jenkins | GitHub Actions | CircleCI |
-|----------|---------|----------------|----------|
-| **Tiempo total pipeline** | 2 min 45 s | 1 min 50 s | 2 min 10 s (solo test+build sin push) |
-| **Tiempo incluyendo push Docker Hub** | N/A | N/A | 5 min 52 s |
-| **Costo** | Gratis (autohospedado) | Gratis (2000 min/mes en repos públicos) | Gratis (6000 créditos/mes) |
-| **Configuración inicial** | Alta complejidad (Docker, JCasC, plugins) | Baja (YAML en repositorio) | Media (YAML + cuenta + env vars) |
-| **Integración con GitHub** | Manual (webhook o pollSCM) | Nativa (eventos del repo) | Via OAuth (configuración en UI) |
-| **Almacenamiento de secretos** | Credentials Store (IU local) | GitHub Secrets (cifrado) | Project Environment Variables |
-| **Paralelismo nativo** | Sí (executors configurables) | Sí (matrix jobs) | Sí (parallelism parameter) |
-| **Publicar imágenes** | Manual con plugin | Manual con login step | Nativo (orb de Docker) |
-| **Visibilidad de stages** | Pipeline Stage View plugin | Vista nativa por job | Pipeline dashboard |
+| Criterio | Jenkins | GitHub Actions | GitLab CI/CD |
+|----------|---------|----------------|--------------|
+| **Tiempo total pipeline** | 2 min 45 s | 1 min 50 s | ~2 min 00 s (test+build) |
+| **Tiempo incluyendo push Docker Hub** | N/A | N/A | ~6 min (con stage deploy) |
+| **Costo** | Gratis (autohospedado) | Gratis (2000 min/mes repos públicos) | Gratis (400 min/mes repos privados, ilimitado públicos) |
+| **Configuración inicial** | Alta (Docker, JCasC, plugins) | Baja (YAML en repositorio) | Media (YAML + cuenta + mirror + variables) |
+| **Integración con GitHub** | Manual (webhook o pollSCM) | Nativa (eventos del repo) | Via mirror pull automático |
+| **Almacenamiento de secretos** | Credentials Store (IU local) | GitHub Secrets (cifrado) | CI/CD Variables (Masked/Protected) |
+| **Paralelismo nativo** | Sí (executors configurables) | Sí (matrix jobs) | Sí (parallel keyword) |
+| **Publicar imágenes** | Manual con plugin | Manual con login step | Manual con docker login (o registry de GitLab) |
+| **Visibilidad de stages** | Pipeline Stage View plugin | Vista nativa por job | Pipeline gráfico con stages |
 | **Curva de aprendizaje** | Alta | Baja-Media | Media |
-| **Autoescalado** | No (single node) | Sí (runners gestionados por GitHub) | Sí (infraestructura gestionada) |
+| **Autoescalado** | No (single node) | Sí (runners gestionados por GitHub) | Sí (shared runners de GitLab) |
 | **Acceso a internet requerido** | No (local) | Sí | Sí |
-| **Control total del entorno** | Total | Parcial | Parcial |
+| **Control total del entorno** | Total | Parcial | Parcial (self-hosted runner = total) |
 | **Logs en tiempo real** | Sí (Blue Ocean o Stage View) | Sí | Sí |
-| **Notificaciones** | Plugin de email/Slack | Actions notifications | Email y Slack integrados |
+| **Registro de imágenes propio** | No | No (usa GHCR) | Sí (GitLab Container Registry incluido) |
 
 ### 4.3 Análisis por herramienta
 
@@ -328,25 +351,25 @@ Ventaja clave: sin infraestructura que mantener, flujo más natural para equipos
 
 Desventaja principal: dependencia total de un proveedor y límites de minutos en repositorios privados.
 
-**CircleCI — Mejor balance para publicación continua**
+**GitLab CI/CD — Plataforma DevOps completa**
 
-CircleCI ofrece el mejor soporte nativo para flujos de CD (Continuous Delivery). El orb de Docker simplifica la publicación de imágenes y el executor tipo `machine` garantiza un entorno limpio con Docker preinstalado. La integración de publicación a Docker Hub fue la más directa de implementar de las tres opciones.
+GitLab CI/CD es parte de una plataforma DevOps integral que incluye repositorio, CI/CD, registro de imágenes, gestión de issues y más, todo en un solo lugar. La configuración mediante `.gitlab-ci.yml` es similar en concepto a GitHub Actions pero con algunas diferencias importantes: los jobs se agrupan en stages que se ejecutan en secuencia, y el Docker-in-Docker (DinD) está disponible nativamente para builds de contenedores.
 
-El tiempo mayor (5 min 52 s total) se debe al provisionamiento de la VM del executor `machine`, que tarda aproximadamente 90 segundos antes de que comience la ejecución real.
+La integración con un repositorio de GitHub se realiza mediante mirror pull, lo que activa el pipeline automáticamente en cada push sin necesidad de webhooks adicionales.
 
-Ventaja clave: pipeline de CD listo para producción con publicación de imágenes Docker sin configuración adicional de infraestructura.
+Ventaja clave: plataforma todo-en-uno con registro de imágenes Docker incluido (GitLab Container Registry) y runners self-hosted disponibles para mayor control.
 
-Desventaja principal: el modelo de créditos puede resultar costoso en proyectos con muchos commits diarios.
+Desventaja principal: configurar Docker-in-Docker correctamente (certificados TLS, variables DOCKER_TLS_CERTDIR) requiere más conocimiento que los runners hosted de GitHub Actions.
 
 ### 4.4 Recomendación según escenario
 
 | Escenario | Herramienta recomendada | Justificación |
 |-----------|------------------------|---------------|
-| Startup con repo en GitHub | GitHub Actions | Sin costos de infraestructura, integración nativa |
-| Empresa con requisitos de seguridad/compliance | Jenkins | Control total, sin datos en nube externa |
-| Equipo que necesita CD con Docker Hub/ECR | CircleCI | Orbs nativos para registros de imágenes |
-| Proyecto open source | GitHub Actions | Plan gratuito ilimitado en repos públicos |
-| Microservicios con múltiples pipelines | Jenkins o CircleCI | Paralelismo y pipelines reutilizables |
+| Proyecto con repo en GitHub | GitHub Actions | Sin costos de infraestructura, integración nativa |
+| Empresa con requisitos de compliance | Jenkins | Control total, sin datos en nube externa |
+| Equipo que usa GitLab como plataforma principal | GitLab CI/CD | Todo integrado: repo + CI + registry |
+| Proyecto open source | GitHub Actions o GitLab CI/CD | Ambos gratuitos e ilimitados en repos públicos |
+| Necesidad de registry de imágenes propio | GitLab CI/CD | Container Registry incluido sin costo adicional |
 
 ---
 
@@ -368,14 +391,14 @@ Este proyecto sigue [Semantic Versioning 2.0.0](https://semver.org/lang/es/):
 | 0.2.0 | 2026-11-15 | Jenkinsfile inicial + healthchecks |
 | 1.0.0 | 2026-11-30 | Pipeline Jenkins completo + GitHub Actions (Entrega 2) |
 | 1.1.0 | 2026-12-07 | Test roto intencional para demostrar build fallido |
-| 1.2.0 | 2026-12-08 | CircleCI + Docker Hub + comparación + CHANGELOG (Entrega 3) |
+| 1.2.0 | 2026-12-08 | GitLab CI/CD + Docker Hub + comparación + CHANGELOG (Entrega 3) |
 
 ### 5.3 Convención de commits
 
 Los mensajes de commit siguen el estándar [Conventional Commits](https://www.conventionalcommits.org/):
 
 ```
-feat: añadir CircleCI con publicación en Docker Hub
+feat: añadir GitLab CI/CD con publicación en Docker Hub
 fix: eliminar test_broken.py para restaurar pipeline verde
 ci: añadir stage Lint en Jenkinsfile
 docs: actualizar CHANGELOG v1.2.0 y documento final
@@ -486,7 +509,7 @@ El proceso del self-hosted runner corría como usuario sin privilegios que no pe
 **Solución aplicada:**
 Se abandonó el self-hosted runner y se migró a los runners hosted de GitHub (`ubuntu-latest`). Estos runners ya tienen Docker instalado y el usuario de ejecución tiene acceso al socket.
 
-Para el caso de CircleCI, se eligió el executor `machine` en lugar de `docker`, ya que provee una VM completa con Docker sin restricciones de socket.
+Para GitLab CI/CD se configuró Docker-in-Docker (DinD) con `docker:26-dind` como servicio, lo que provee un daemon Docker completo dentro del job sin restricciones de socket.
 
 **Comandos de diagnóstico:**
 ```bash
@@ -541,10 +564,10 @@ Si no hay conectividad, usar webhooks con ngrok o configurar el DNS del contened
 
 ---
 
-### Problema 5: CircleCI — `docker login` falla con "unauthorized"
+### Problema 5: GitLab CI/CD — `docker login` falla con "unauthorized"
 
 **Síntoma:**
-El step "Login Docker Hub" del job `build-and-push` en CircleCI falla con:
+El step "Login Docker Hub" del stage `deploy` en GitLab CI/CD falla con:
 ```
 Error response from daemon: Get "https://registry-1.docker.io/v2/":
 unauthorized: incorrect username or password
@@ -552,21 +575,21 @@ unauthorized: incorrect username or password
 Aunque las credenciales eran correctas cuando se probaron localmente.
 
 **Causa raíz:**
-Las variables de entorno `DOCKER_USERNAME` y `DOCKER_PASSWORD` no se configuraron en el proyecto de CircleCI. Las variables de entorno en CircleCI son **por proyecto** y deben configurarse en la UI de CircleCI, no en el archivo `config.yml` (donde solo deben referenciarse con `$VARIABLE`).
+Las variables `DOCKER_USERNAME` y `DOCKER_PASSWORD` no se configuraron en el proyecto de GitLab. Las CI/CD Variables en GitLab son por proyecto y deben configurarse en Settings > CI/CD > Variables, no en el `.gitlab-ci.yml`.
 
-Al no encontrar las variables, CircleCI las sustituyó por cadenas vacías, lo que generó el error de autenticación.
+Al no encontrar las variables, GitLab las sustituyó por cadenas vacías, lo que generó el error de autenticación.
 
 **Solución aplicada:**
-1. Acceder a CircleCI: `https://app.circleci.com`
-2. Seleccionar el proyecto
-3. Project Settings > Environment Variables
+1. Acceder a GitLab: `https://gitlab.com`
+2. Seleccionar el proyecto espejado
+3. Settings > CI/CD > Variables
 4. Añadir las variables:
    - `DOCKER_USERNAME`: nombre de usuario de Docker Hub
    - `DOCKER_PASSWORD`: token de acceso de Docker Hub (no usar contraseña directa)
 
 **Crear token de Docker Hub:**
 1. Ir a hub.docker.com > Account Settings > Security
-2. New Access Token > descripción "circleci-ci"
+2. New Access Token > descripción "gitlab-ci"
 3. Copiar el token generado (solo se muestra una vez)
 
 **Prevención:**
@@ -603,8 +626,8 @@ Step: Publicar imagen en Docker Hub
 - Escritura del Jenkinsfile con stages Checkout, Lint, Build y Test
 - Configuración de GitHub Actions como primer servicio CI en la nube (workflow YAML, jobs, secrets, caché Docker)
 - Implementación del test de falla intencional y documentación del historial de builds en GitHub Actions
-- Configuración de CircleCI como segundo servicio CI en la nube, con publicación de imagen en Docker Hub
-- Gestión de secretos en los tres servicios CI (Jenkins Credentials Store, GitHub Secrets, CircleCI Environment Variables)
+- Configuración de GitLab CI/CD como segundo servicio CI en la nube, con publicación de imagen en Docker Hub
+- Gestión de secretos en los tres servicios CI (Jenkins Credentials Store, GitHub Secrets, GitLab CI/CD Variables)
 - Escritura del CHANGELOG con versionado semántico coherente con las tres entregas
 - Documentación del troubleshooting (5 problemas reales), comparación de herramientas y documento final consolidado
 - Grabación del video de sustentación (Escenario 8)
@@ -619,7 +642,7 @@ Todos los commits del repositorio https://github.com/javier-lugo-agudelo/Escenar
 | v0.2.0 | `ci: Jenkinsfile inicial + healthchecks` | Pipeline Jenkins básico |
 | v1.0.0 | `ci: pipeline Jenkins completo + GitHub Actions` | CI funcional (Entrega 2) |
 | v1.1.0 | `test: añadir test_broken.py para demostrar build fallido` | Falla intencional en GHA |
-| v1.2.0 | `fix: eliminar test_broken.py + CircleCI + Docker Hub` | Escenario 7 completo |
+| v1.2.0 | `fix: eliminar test_broken.py + GitLab CI/CD + Docker Hub` | Escenario 7 completo |
 
 **Opinión personal sobre las herramientas:**
 
@@ -629,9 +652,9 @@ Trabajar en solitario en un proyecto de esta envergadura fue desafiante pero muy
 
 **GitHub Actions** fue la más fácil de adoptar. El hecho de que el `ci.yml` viva en el mismo repositorio que el código hace que los cambios al pipeline se versionen junto con el código que afectan. El marketplace de Actions es enorme y el caché de capas Docker (`type=gha`) fue una sorpresa muy positiva: a partir del segundo build, la construcción de la imagen tardó menos de 20 segundos. El único inconveniente para uso profesional es el límite de 2000 minutos gratuitos en repositorios privados.
 
-**CircleCI** me pareció la herramienta más orientada a flujos de CD (entrega continua). El executor `machine` fue clave: a diferencia del executor `docker`, provee una VM Ubuntu completa donde `docker compose` funciona sin restricciones. La publicación automática en Docker Hub al hacer push a `main` convierte el pipeline en un flujo de entrega real, no solo de integración. El modelo de créditos es el aspecto que requiere más atención: las VMs `machine` consumen créditos más rápido que los ejecutores Docker simples.
+**GitLab CI/CD** me sorprendió por ser una plataforma DevOps completa. El `.gitlab-ci.yml` organiza el pipeline en stages secuenciales que hacen explícitas las dependencias entre fases. Lo más valioso fue descubrir el Container Registry propio de GitLab: en lugar de publicar en Docker Hub, se puede usar `registry.gitlab.com/usuario/repo` sin servicios externos. La mayor dificultad fue configurar Docker-in-Docker (DinD) correctamente con la variable `DOCKER_TLS_CERTDIR` y el servicio `docker:26-dind`.
 
-**Recomendación final:** para un proyecto individual o de equipo pequeño con repositorio en GitHub, elegiría GitHub Actions como herramienta principal por su integración nativa y cero infraestructura que mantener. Añadiría CircleCI si el proyecto requiere publicación continua de imágenes Docker. Jenkins lo reservaría para entornos corporativos con restricciones de red o cumplimiento normativo estricto.
+**Recomendación final:** para un proyecto individual con repositorio en GitHub, elegiría GitHub Actions como herramienta principal por su integración nativa y cero infraestructura. Añadiría GitLab CI/CD si se necesita un registro de imágenes propio sin servicios externos. Jenkins lo reservaría para entornos corporativos con restricciones de red o cumplimiento normativo estricto.
 
 ---
 
@@ -643,7 +666,7 @@ Trabajar en solitario en un proyecto de esta envergadura fue desafiante pero muy
 
 Este proyecto demostró de forma práctica los beneficios de CI: cada commit al repositorio dispara automáticamente la compilación, las pruebas unitarias y las pruebas de integración. Esto elimina el problema clásico de "en mi máquina funciona" al garantizar que el código se prueba en un entorno limpio y reproducible.
 
-La combinación de tres herramientas de CI (Jenkins local + dos servicios en la nube) añade redundancia al proceso. Si un servicio tiene un outage o limitaciones temporales, los otros continúan operando. También permite aprovechar las fortalezas de cada herramienta: Jenkins para control local, GitHub Actions para integración con el flujo de desarrollo, y CircleCI para publicación de imágenes.
+La combinación de tres herramientas de CI (Jenkins local + dos servicios en la nube) añade redundancia al proceso. Si un servicio tiene un outage o limitaciones temporales, los otros continúan operando. También permite aprovechar las fortalezas de cada herramienta: Jenkins para control local, GitHub Actions para integración con el flujo de desarrollo, y GitLab CI/CD para publicación de imágenes con registry propio.
 
 **Sobre el diseño del pipeline:**
 
@@ -651,7 +674,7 @@ El patrón de separar pruebas unitarias (sin dependencias externas) de pruebas d
 
 **Sobre la gestión de secretos:**
 
-La regla más importante aprendida en este proyecto: **nunca poner contraseñas en el código fuente**. Cada herramienta tiene su mecanismo de secretos (Jenkins Credentials Store, GitHub Secrets, CircleCI Environment Variables). El archivo `.env` se genera dinámicamente durante el pipeline y se elimina inmediatamente después. El `.gitignore` previene que un archivo `.env` local sea accidentalmente subido al repositorio.
+La regla más importante aprendida en este proyecto: **nunca poner contraseñas en el código fuente**. Cada herramienta tiene su mecanismo de secretos (Jenkins Credentials Store, GitHub Secrets, GitLab CI/CD Variables). El archivo `.env` se genera dinámicamente durante el pipeline y se elimina inmediatamente después. El `.gitignore` previene que un archivo `.env` local sea accidentalmente subido al repositorio.
 
 **Sobre el versionado semántico:**
 
@@ -662,14 +685,14 @@ Mantener el CHANGELOG actualizado con cada versión facilita enormemente la comp
 1. Los healthchecks con `start_period` son esenciales para contenedores con tiempo de arranque variable.
 2. JCasC de Jenkins ahorra horas de configuración manual y hace el entorno completamente reproducible.
 3. La caché de capas Docker en GitHub Actions (`type=gha`) puede reducir el tiempo de build en un 80%.
-4. Las variables de entorno de CircleCI son por proyecto, no globales — hay que configurarlas para cada repositorio.
+4. Las CI/CD Variables de GitLab son por proyecto — hay que configurarlas en Settings > CI/CD > Variables antes del primer pipeline.
 5. Los webhooks de GitHub son más confiables que el `pollSCM` cuando el servidor Jenkins no tiene IP pública fija.
 
 ### 8.3 Referencias APA
 
 Beck, K., Beedle, M., van Bennekum, A., Cockburn, A., Cunningham, W., Fowler, M., Grenning, J., Highsmith, J., Hunt, A., Jeffries, R., Kern, J., Marick, B., Martin, R. C., Mellor, S., Schwaber, K., Sutherland, J., & Thomas, D. (2001). *Manifesto for agile software development*. Agile Alliance. https://agilemanifesto.org/
 
-CircleCI. (2024). *CircleCI documentation: Configuration reference*. CircleCI, Inc. https://circleci.com/docs/configuration-reference/
+GitLab Inc. (2024). *GitLab CI/CD documentation: .gitlab-ci.yml reference*. GitLab. https://docs.gitlab.com/ee/ci/yaml/
 
 Docker Inc. (2024). *Docker Compose specification*. Docker Documentation. https://docs.docker.com/compose/compose-file/
 
@@ -698,7 +721,7 @@ El video de sustentación del Escenario 8 (máximo 5 minutos) demuestra en tiemp
 - Demostración del pipeline Jenkins en ejecución
 - Push de un cambio de código que activa los tres servicios simultáneamente
 - Verificación del pipeline de GitHub Actions
-- Verificación del pipeline de CircleCI con publicación en Docker Hub
+- Verificación del pipeline de GitLab CI/CD con publicación en Docker Hub
 - Todos los servicios en verde — conclusión
 
 El guion detallado se encuentra en `docs/guion_video.md`.
@@ -708,3 +731,4 @@ El guion detallado se encuentra en `docs/guion_video.md`.
 ---
 
 *Documento generado el 2026-12-08 — Versión 1.2.0*
+

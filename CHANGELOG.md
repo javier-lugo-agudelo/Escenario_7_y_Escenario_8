@@ -9,7 +9,7 @@ Versionado semántico: [SemVer](https://semver.org/lang/es/).
 ## [1.2.0] - 2026-12-08
 
 ### Añadido
-- CircleCI como segundo servicio de CI en la nube con publicación de imagen en Docker Hub
+- GitLab CI/CD como segundo servicio de CI en la nube con publicación de imagen en Docker Hub
 - Stage de Lint en Jenkinsfile con flake8 (no bloqueante)
 - Comparación de herramientas CI con datos medidos (Jenkins, GitHub Actions, CircleCI)
 - CHANGELOG con versionado semántico coherente con las tres entregas
