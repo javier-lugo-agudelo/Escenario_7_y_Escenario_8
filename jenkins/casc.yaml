@@ -1,0 +1,66 @@
+jenkins:
+  systemMessage: "Sistema de Inventarios — Pipeline CI/CD con Jenkins"
+  numExecutors: 2
+  mode: NORMAL
+
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: "admin"
+          name: "Administrador"
+          password: "${JENKINS_ADMIN_PASSWORD}"
+
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false
+
+security:
+  globalJobDslSecurityConfiguration:
+    useScriptSecurity: false
+
+credentials:
+  system:
+    domainCredentials:
+      - credentials:
+          - string:
+              scope: GLOBAL
+              id: "inventario-db-password"
+              secret: "${JENKINS_DB_PASSWORD}"
+              description: "Contrasena PostgreSQL — Sistema de Inventarios"
+          - string:
+              scope: GLOBAL
+              id: "inventario-secret-key"
+              secret: "${JENKINS_SECRET_KEY}"
+              description: "Secret Key Flask — Sistema de Inventarios"
+
+unclassified:
+  location:
+    url: "http://localhost:8080/"
+    adminAddress: ""
+
+jobs:
+  - script: >
+      pipelineJob('inventario-pipeline') {
+        description('Pipeline CI/CD — Sistema de Inventarios (Flask + PostgreSQL)')
+        keepDependencies(false)
+        definition {
+          cpsScm {
+            lightweight(true)
+            scm {
+              git {
+                remote {
+                  url('${GITHUB_REPO_URL}')
+                }
+                branch('*/main')
+                extensions {}
+              }
+            }
+            scriptPath('Jenkinsfile')
+          }
+        }
+        triggers {
+          scm('H/5 * * * *')
+        }
+        disabled(false)
+      }
