@@ -14,7 +14,7 @@
 **Servicios CI activos:**
 - Jenkins: http://localhost:8080 (local)
 - GitHub Actions: https://github.com/javier-lugo-agudelo/Escenario_7_y_Escenario_8/actions
-- GitLab CI/CD: https://gitlab.com/javier-lugo-agudelo/Escenario_7_y_Escenario_8/-/pipelines
+- GitLab CI/CD: https://gitlab.com/edu-group2731350/Escenario_7_y_Escenario_8/-/pipelines
 
 ---
 
@@ -224,7 +224,7 @@ CI - GitHub Actions (Servicio 1)         ✓ 2 jobs completed
 
 GitLab CI/CD se configura en `.gitlab-ci.yml` en la raíz del repositorio. El repositorio de GitHub se espeja en GitLab (Settings > Repository > Mirroring), lo que activa el pipeline automáticamente en cada push.
 
-**Repositorio GitLab:** https://gitlab.com/javier-lugo-agudelo/Escenario_7_y_Escenario_8
+**Repositorio GitLab:** https://gitlab.com/edu-group2731350/Escenario_7_y_Escenario_8
 
 ### 3.2 Stages
 
